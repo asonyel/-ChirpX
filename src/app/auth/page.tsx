@@ -14,19 +14,20 @@ export default function AuthPage() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setMessage('');
 
+    try {
     if (mode === 'signin') {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (error) setMessage(error.message);
       else window.location.href = '/';
-      setBusy(false);
       return;
     }
 
     const { data, error } = await supabase.auth.signUp({
-      email,
+      email: email.trim(),
       password,
       options: { data: { username, display_name: displayName || username } },
     });
@@ -38,7 +39,11 @@ export default function AuthPage() {
     } else {
       setMessage('Check your email to confirm your Chirpx account, then sign in.');
     }
-    setBusy(false);
+    } catch {
+      setMessage('Unable to connect. Please check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -47,16 +52,16 @@ export default function AuthPage() {
         <div className="brand" style={{marginBottom:8}}>Chirp<span>x</span></div>
         <p className="muted">Join conversations, communities, creators and short video in one network.</p>
         <div className="tabs" style={{margin:'20px 0'}}>
-          <button className={`tab ${mode==='signup'?'active':''}`} onClick={()=>setMode('signup')}>Create account</button>
-          <button className={`tab ${mode==='signin'?'active':''}`} onClick={()=>setMode('signin')}>Sign in</button>
+          <button className={`tab ${mode==='signup'?'active':''}`} disabled={busy} onClick={()=>setMode('signup')}>Create account</button>
+          <button className={`tab ${mode==='signin'?'active':''}`} disabled={busy} onClick={()=>setMode('signin')}>Sign in</button>
         </div>
         <form onSubmit={submit} style={{display:'grid',gap:12}}>
           {mode==='signup' && <><input required minLength={3} maxLength={30} pattern="[A-Za-z0-9_]+" placeholder="Username" value={username} onChange={e=>setUsername(e.target.value)} style={field}/><input required maxLength={80} placeholder="Display name" value={displayName} onChange={e=>setDisplayName(e.target.value)} style={field}/></>}
-          <input required type="email" placeholder="Email" value={email} onChange={e=>setEmail(e.target.value)} style={field}/>
-          <input required minLength={8} type="password" placeholder="Password" value={password} onChange={e=>setPassword(e.target.value)} style={field}/>
+          <input required autoComplete="email" type="email" placeholder="Email" value={email} onChange={e=>setEmail(e.target.value)} style={field}/>
+          <input required minLength={mode==='signup'?8:undefined} autoComplete={mode==='signup'?'new-password':'current-password'} type="password" placeholder="Password" value={password} onChange={e=>setPassword(e.target.value)} style={field}/>
           <button className="primary" disabled={busy}>{busy?'Working…':mode==='signup'?'Create Chirpx account':'Sign in'}</button>
         </form>
-        {message && <p style={{marginTop:16}}>{message}</p>}
+        {message && <p role="status" aria-live="polite" style={{marginTop:16}}>{message}</p>}
       </section>
     </main>
   );
